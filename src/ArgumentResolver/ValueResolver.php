@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace PSX\ApiBundle\ArgumentResolver;
 
+use PSX\DateTime\OffsetDateTime;
 use Psr\Http\Message\StreamInterface;
 use PSX\Api\Attribute;
 use PSX\ApiBundle\Http\RequestReader;
@@ -96,7 +97,7 @@ readonly class ValueResolver implements ValueResolverInterface
         }
 
         return match ($type) {
-            LocalDate::class, LocalDateTime::class, LocalTime::class => $this->parseDateTime($type, (string) $value, $name, $location),
+            LocalDate::class, LocalDateTime::class, OffsetDateTime::class, LocalTime::class => $this->parseDateTime($type, (string) $value, $name, $location),
             'string' => (string) $value,
             'int' => $this->parseInteger($value, $name, $location),
             'float' => $this->parseFloat($value, $name, $location),
@@ -107,13 +108,13 @@ readonly class ValueResolver implements ValueResolverInterface
 
     private function isQueryObject(string $type): bool
     {
-        return class_exists($type) && !in_array($type, [LocalDate::class, LocalDateTime::class, LocalTime::class], true);
+        return class_exists($type) && !in_array($type, [LocalDate::class, LocalDateTime::class, OffsetDateTime::class, LocalTime::class], true);
     }
 
     /**
-     * @param class-string<LocalDate|LocalDateTime|LocalTime> $type
+     * @param class-string<LocalDate|LocalDateTime|OffsetDateTime|LocalTime> $type
      */
-    private function parseDateTime(string $type, string $value, string $name, string $location): LocalDate|LocalDateTime|LocalTime
+    private function parseDateTime(string $type, string $value, string $name, string $location): LocalDate|LocalDateTime|OffsetDateTime|LocalTime
     {
         try {
             return $type::parse($value);
