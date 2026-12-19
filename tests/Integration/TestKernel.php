@@ -6,8 +6,8 @@ namespace PSX\ApiBundle\Tests\Integration;
 
 use PSX\Api\ScannerInterface;
 use PSX\ApiBundle\PSXApiBundle;
+use PSX\ApiBundle\Tests\Integration\Controller\InputController;
 use PSX\ApiBundle\Tests\Integration\Controller\TestController;
-use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
@@ -67,11 +67,17 @@ class TestKernel extends Kernel implements CompilerPassInterface
             'base_url' => 'http://127.0.0.1',
         ]);
 
-        // keeps the request log out of the test output
-        $container->services()->set('logger', NullLogger::class);
+        // keeps the request log out of the test output and allows to inspect it
+        $container->services()->set('logger', MemoryLogger::class)->public();
 
         $container->services()
             ->set(TestController::class)
+            ->autowire()
+            ->autoconfigure()
+            ->tag('controller.service_arguments');
+
+        $container->services()
+            ->set(InputController::class)
             ->autowire()
             ->autoconfigure()
             ->tag('controller.service_arguments');
@@ -80,5 +86,6 @@ class TestKernel extends Kernel implements CompilerPassInterface
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import(TestController::class, 'attribute');
+        $routes->import(InputController::class, 'attribute');
     }
 }

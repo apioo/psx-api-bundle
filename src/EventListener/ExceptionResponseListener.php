@@ -39,7 +39,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * @license http://www.apache.org/licenses/LICENSE-2.0
  * @link    https://phpsx.org
  */
-#[AsEventListener(event: KernelEvents::EXCEPTION, method: 'onKernelException')]
+// runs after Symfony has logged the exception at priority 0, since setting a response stops the event
+#[AsEventListener(event: KernelEvents::EXCEPTION, method: 'onKernelException', priority: -64)]
 final class ExceptionResponseListener
 {
     public function __construct(private bool $debug)

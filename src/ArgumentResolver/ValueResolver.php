@@ -32,6 +32,8 @@ use PSX\DateTime\LocalDateTime;
 use PSX\DateTime\LocalTime;
 use PSX\Http\Exception\BadRequestException;
 use PSX\Http\Stream\Stream;
+use PSX\Record\Record;
+use PSX\Record\RecordInterface;
 use PSX\Schema\SchemaSource;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Controller\ValueResolverInterface;
@@ -53,6 +55,12 @@ readonly class ValueResolver implements ValueResolverInterface
 
         $query = $this->getFirstAttribute($argument, Attribute\Query::class);
         if ($query instanceof Attribute\Query) {
+            $type = $argument->getType();
+            if ($type !== null && $this->isQueryObject($type)) {
+                // the properties of the object are provided as separate query parameters
+                return [$this->requestReader->getQueryAs($request, $type)];
+            }
+
             $name = $query->name ?? $argument->getName();
             return [$this->parseParameter($request->query->get($name), $argument, $name, 'query')];
         }
@@ -65,7 +73,12 @@ readonly class ValueResolver implements ValueResolverInterface
 
         $body = $this->getFirstAttribute($argument, Attribute\Body::class);
         if ($body instanceof Attribute\Body) {
-            return [$this->parseBody($argument->getType(), $request)];
+            $result = $this->parseBody($argument, $request);
+            if ($result === null && !$argument->isNullable() && $argument->getType() !== null) {
+                throw new BadRequestException('Missing or invalid request body');
+            }
+
+            return [$result];
         }
 
         return [];
@@ -83,15 +96,49 @@ readonly class ValueResolver implements ValueResolverInterface
         }
 
         return match ($type) {
-            LocalDate::class => LocalDate::parse($value),
-            LocalDateTime::class => LocalDateTime::parse($value),
-            LocalTime::class => LocalTime::parse($value),
+            LocalDate::class, LocalDateTime::class, LocalTime::class => $this->parseDateTime($type, (string) $value, $name, $location),
             'string' => (string) $value,
-            'int' => (int) $value,
-            'float' => (float) $value,
+            'int' => $this->parseInteger($value, $name, $location),
+            'float' => $this->parseFloat($value, $name, $location),
             'bool' => $this->parseBoolean($value, $name, $location),
             default => $value,
         };
+    }
+
+    private function isQueryObject(string $type): bool
+    {
+        return class_exists($type) && !in_array($type, [LocalDate::class, LocalDateTime::class, LocalTime::class], true);
+    }
+
+    /**
+     * @param class-string<LocalDate|LocalDateTime|LocalTime> $type
+     */
+    private function parseDateTime(string $type, string $value, string $name, string $location): LocalDate|LocalDateTime|LocalTime
+    {
+        try {
+            return $type::parse($value);
+        } catch (\Exception $e) {
+            throw new BadRequestException('Invalid date or time value for ' . $location . ' parameter "' . $name . '"', previous: $e);
+        }
+    }
+
+    private function parseInteger(mixed $value, string $name, string $location): int
+    {
+        // a plain cast would treat any text as zero
+        if (preg_match('/^[+-]?\d+$/', (string) $value) !== 1) {
+            throw new BadRequestException('Invalid integer value for ' . $location . ' parameter "' . $name . '"');
+        }
+
+        return (int) $value;
+    }
+
+    private function parseFloat(mixed $value, string $name, string $location): float
+    {
+        if (!is_numeric($value)) {
+            throw new BadRequestException('Invalid number value for ' . $location . ' parameter "' . $name . '"');
+        }
+
+        return (float) $value;
     }
 
     private function parseBoolean(mixed $value, string $name, string $location): bool
@@ -101,8 +148,9 @@ readonly class ValueResolver implements ValueResolverInterface
             ?? throw new BadRequestException('Invalid boolean value for ' . $location . ' parameter "' . $name . '"');
     }
 
-    private function parseBody(?string $type, Request $request): mixed
+    private function parseBody(ArgumentMetadata $argument, Request $request): mixed
     {
+        $type = $argument->getType();
         if ($type === null) {
             return null;
         }
@@ -113,8 +161,36 @@ readonly class ValueResolver implements ValueResolverInterface
             Body\Form::class => Body\Form::from($this->requestReader->getBody($request, Reader\Form::class)),
             Body\Multipart::class => $this->requestReader->getBody($request, Reader\Multipart::class),
             'string' => (string) $request->getContent(),
-            default => class_exists($type) ? $this->requestReader->getBodyAs($request, SchemaSource::fromClass($type)) : null,
+            'array' => $this->parseList($request),
+            Record::class, RecordInterface::class => $this->parseMap($request),
+            default => trim((string) $request->getContent()) !== '' && class_exists($type) ? $this->requestReader->getBodyAs($request, SchemaSource::fromClass($type)) : null,
         };
+    }
+
+    /**
+     * @return array<mixed>|null
+     */
+    private function parseList(Request $request): ?array
+    {
+        $data = $this->requestReader->getBody($request, Reader\Json::class);
+        if ($data !== null && !is_array($data)) {
+            throw new BadRequestException('The request body must be a JSON array');
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return Record<mixed>|null
+     */
+    private function parseMap(Request $request): ?Record
+    {
+        $data = $this->requestReader->getBody($request, Reader\Json::class);
+        if ($data !== null && !$data instanceof \stdClass) {
+            throw new BadRequestException('The request body must be a JSON object');
+        }
+
+        return $data !== null ? Record::from($data) : null;
     }
 
     /**

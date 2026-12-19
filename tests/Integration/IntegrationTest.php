@@ -69,6 +69,31 @@ class IntegrationTest extends TestCase
         $this->assertSame([], array_filter($values, fn(mixed $value) => $value !== null));
     }
 
+    public function testQueryObject(): void
+    {
+        $response = $this->send('GET', '/filter?id=7&title=123&unknown=1');
+
+        $this->assertJsonResponse(200, ['id' => 7, 'title' => '123'], $response);
+        $this->assertSame(400, $this->send('GET', '/filter?id=abc')->getStatusCode());
+    }
+
+    public function testListAndMapBody(): void
+    {
+        $this->assertJsonResponse(200, ['count' => 2], $this->send('POST', '/list', '[{}, {}]', 'application/json'));
+        $this->assertJsonResponse(200, ['keys' => ['a']], $this->send('POST', '/map', '{"a": 1}', 'application/json'));
+    }
+
+    public function testInvalidInput(): void
+    {
+        foreach (['/query?number=abc', '/query?float=abc', '/query?date=nope', '/query?datetime=nope'] as $path) {
+            $this->assertSame(400, $this->send('GET', $path)->getStatusCode(), $path);
+        }
+
+        foreach ([['/model', ''], ['/model', '{"id": "abc"}'], ['/model', '{'], ['/list', ''], ['/list', '{}'], ['/map', '[]'], ['/json', '{']] as [$path, $body]) {
+            $this->assertSame(400, $this->send('POST', $path, $body, 'application/json')->getStatusCode(), $path . ' ' . $body);
+        }
+    }
+
     public function testMissingQueryArgument(): void
     {
         $this->assertSame(400, $this->send('GET', '/required')->getStatusCode());
@@ -166,6 +191,15 @@ class IntegrationTest extends TestCase
         $this->assertSame(\RuntimeException::class, $data->title);
         $this->assertStringStartsWith('Internal detail in ', $data->message);
         $this->assertNotEmpty($data->trace);
+    }
+
+    public function testExceptionIsLogged(): void
+    {
+        $this->send('GET', '/crash');
+
+        $logger = $this->kernel->getContainer()->get('logger');
+        $this->assertInstanceOf(MemoryLogger::class, $logger);
+        $this->assertSame('Internal detail', ($logger->exceptions[0] ?? null)?->getMessage());
     }
 
     #[DataProvider('errorProvider')]
