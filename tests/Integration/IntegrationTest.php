@@ -44,6 +44,11 @@ class IntegrationTest extends TestCase
         $this->assertJsonResponse(200, ['id' => 12, 'name' => 'foo'], $response);
     }
 
+    public function testInvalidPathArgument(): void
+    {
+        $this->assertSame(400, $this->send('GET', '/path/abc/foo')->getStatusCode());
+    }
+
     public function testQueryArguments(): void
     {
         $response = $this->send('GET', '/query?text=foo&number=12&float=1.5&flag=false&date=2026-01-02&datetime=2026-01-02T10:11:12Z&time=10:11:12&start-index=8');

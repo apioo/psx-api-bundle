@@ -117,7 +117,9 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$debug', param('kernel.debug'));
     $services->set(SerializeResponseListener::class);
 
+    // has to run before the resolver of Symfony for route attributes (priority 100), which otherwise hands over the path
+    // parameters, depending on the Symfony version an invalid value then results in a 404 or a 500
     $services->set(ValueResolver::class)
-        ->tag('controller.argument_value_resolver');
+        ->tag('controller.argument_value_resolver', ['priority' => 150]);
 
 };
