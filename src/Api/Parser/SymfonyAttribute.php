@@ -49,8 +49,8 @@ class SymfonyAttribute extends Attribute
         foreach ($attributes as $attribute) {
             $instance = $attribute->newInstance();
             if ($instance instanceof Route) {
-                $path = $instance->getPath();
-                if (empty($path)) {
+                $path = $this->getRouteValue($instance, 'path');
+                if (!is_string($path) || $path === '') {
                     continue;
                 }
 
@@ -70,9 +70,9 @@ class SymfonyAttribute extends Attribute
      */
     private function getMethods(Route $route): array
     {
-        $methods = $route->getMethods();
+        $methods = (array) $this->getRouteValue($route, 'methods');
         if (empty($methods)) {
-            throw new ParserException('No HTTP methods configured at route ' . $route->getName() . ' (' . $route->getPath() . ') you need to configure a concrete HTTP method for every route');
+            throw new ParserException('No HTTP methods configured at route ' . $this->getRouteValue($route, 'name') . ' (' . $this->getRouteValue($route, 'path') . ') you need to configure a concrete HTTP method for every route');
         }
 
         $result = [];
@@ -94,9 +94,19 @@ class SymfonyAttribute extends Attribute
         }
 
         if (count($result) > 1) {
-            throw new ParserException('Multiple HTTP methods configured at route ' . $route->getName() . ' (' . $route->getPath() . ') you need to configure exactly one HTTP method at a route');
+            throw new ParserException('Multiple HTTP methods configured at route ' . $this->getRouteValue($route, 'name') . ' (' . $this->getRouteValue($route, 'path') . ') you need to configure exactly one HTTP method at a route');
         }
 
         return $result;
+    }
+
+    /**
+     * Symfony 8 removed the getter methods of the Route attribute, older versions have no public properties
+     */
+    private function getRouteValue(Route $route, string $name): mixed
+    {
+        $getter = 'get' . ucfirst($name);
+
+        return method_exists($route, $getter) ? $route->{$getter}() : $route->{$name};
     }
 }

@@ -22,7 +22,13 @@ declare(strict_types=1);
 
 namespace PSX\ApiBundle\EventListener;
 
+use Closure;
+use PSX\Api\Attribute\StatusCode;
 use PSX\ApiBundle\Http\ResponseBuilder;
+use PSX\Http\Environment\HttpResponseInterface;
+use ReflectionFunction;
+use ReflectionMethod;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ViewEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -43,6 +49,39 @@ final readonly class SerializeResponseListener
 
     public function onKernelView(ViewEvent $event): void
     {
-        $event->setResponse($this->responseBuilder->build($event->getControllerResult(), $event->getRequest()));
+        $result = $event->getControllerResult();
+        $response = $this->responseBuilder->build($result, $event->getRequest());
+
+        // a response which the controller has created already contains the fitting status code
+        if (!$result instanceof Response && !$result instanceof HttpResponseInterface) {
+            $statusCode = $this->getStatusCode($event);
+            if ($statusCode !== null) {
+                $response->setStatusCode($statusCode);
+            }
+        }
+
+        $event->setResponse($response);
+    }
+
+    private function getStatusCode(ViewEvent $event): ?int
+    {
+        // Symfony 8.1 has deprecated the controller arguments event property
+        $metadata = $event->controllerMetadata ?? $event->controllerArgumentsEvent;
+        $controller = $metadata?->getController();
+        if ($controller === null) {
+            return null;
+        }
+
+        if (is_array($controller)) {
+            $reflection = new ReflectionMethod($controller[0], $controller[1]);
+        } elseif (is_object($controller) && !$controller instanceof Closure) {
+            $reflection = new ReflectionMethod($controller, '__invoke');
+        } else {
+            $reflection = new ReflectionFunction(Closure::fromCallable($controller));
+        }
+
+        $attribute = $reflection->getAttributes(StatusCode::class)[0] ?? null;
+
+        return $attribute?->newInstance()->code;
     }
 }

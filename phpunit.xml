@@ -6,7 +6,7 @@
     </include>
   </coverage>
   <testsuites>
-    <testsuite name="PSX Bundle Test Suite">
+    <testsuite name="PSX Api Test Suite">
       <directory>./tests</directory>
     </testsuite>
   </testsuites>

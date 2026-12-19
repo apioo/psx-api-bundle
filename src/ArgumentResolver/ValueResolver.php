@@ -53,13 +53,13 @@ readonly class ValueResolver implements ValueResolverInterface
 
         $query = $this->getFirstAttribute($argument, Attribute\Query::class);
         if ($query instanceof Attribute\Query) {
-            $name = $param->name ?? $argument->getName();
+            $name = $query->name ?? $argument->getName();
             return [$this->parseParameter($request->query->get($name), $argument, $name, 'query')];
         }
 
         $header = $this->getFirstAttribute($argument, Attribute\Header::class);
         if ($header instanceof Attribute\Header) {
-            $name = $param->name ?? $argument->getName();
+            $name = $header->name ?? $argument->getName();
             return [$this->parseParameter($request->headers->get($name), $argument, $name, 'header')];
         }
 
@@ -71,10 +71,10 @@ readonly class ValueResolver implements ValueResolverInterface
         return [];
     }
 
-    private function parseParameter(mixed $value, ArgumentMetadata $argument, string $name, string $type): mixed
+    private function parseParameter(mixed $value, ArgumentMetadata $argument, string $name, string $location): mixed
     {
         if (!$argument->isNullable() && $value === null) {
-            throw new BadRequestException('Missing ' . $type . ' parameter "' . $name . '"');
+            throw new BadRequestException('Missing ' . $location . ' parameter "' . $name . '"');
         }
 
         $type = $argument->getType();
@@ -89,9 +89,16 @@ readonly class ValueResolver implements ValueResolverInterface
             'string' => (string) $value,
             'int' => (int) $value,
             'float' => (float) $value,
-            'bool' => (bool) $value,
+            'bool' => $this->parseBoolean($value, $name, $location),
             default => $value,
         };
+    }
+
+    private function parseBoolean(mixed $value, string $name, string $location): bool
+    {
+        // a plain cast would treat the string "false" as true
+        return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE)
+            ?? throw new BadRequestException('Invalid boolean value for ' . $location . ' parameter "' . $name . '"');
     }
 
     private function parseBody(?string $type, Request $request): mixed

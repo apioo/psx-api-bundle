@@ -3,8 +3,8 @@ on:
   - pull_request
   - push
 jobs:
-  psalm:
-    name: Psalm
+  phpstan:
+    name: PHPStan
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -12,20 +12,21 @@ jobs:
       - name: Install PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.4
+          php-version: 8.5
           coverage: none
       - name: Composer install
         run: composer install --no-interaction --no-ansi --no-progress
-      - name: Run Psalm
-        run: vendor/bin/psalm --no-progress --shepherd --show-info=false --stats
+      - name: Run PHPStan
+        run: vendor/bin/phpstan
   phpunit:
     name: "PHPUnit (PHP: ${{ matrix.php-versions }})"
     runs-on: ubuntu-latest
     strategy:
       matrix:
         php-versions:
-         - 8.3
          - 8.4
+         - 8.5
+         - 8.6
     steps:
       - name: Checkout
         uses: actions/checkout@v4

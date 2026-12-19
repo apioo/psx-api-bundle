@@ -14,6 +14,8 @@ use PSX\Api\Repository\RepositoryInterface;
 use PSX\Api\Scanner\FilterFactory;
 use PSX\Api\Scanner\FilterFactoryInterface;
 use PSX\Api\ScannerInterface;
+use PSX\Api\TypeHub\Publisher;
+use PSX\Api\TypeHub\PublisherInterface;
 use PSX\ApiBundle\Api\Parser\SymfonyAttribute;
 use PSX\ApiBundle\Api\Repository\SDKgen\Config;
 use PSX\ApiBundle\Api\Scanner\RouterScanner;
@@ -27,6 +29,8 @@ use PSX\ApiBundle\Http\RequestReader;
 use PSX\ApiBundle\Http\ResponseBuilder;
 use PSX\Data\Processor;
 use PSX\Data\Writer;
+use PSX\Http\Client\Client;
+use PSX\Http\Client\ClientInterface;
 use PSX\Schema\SchemaManager;
 use PSX\Schema\SchemaManagerInterface;
 use PSX\Sql\TableManager;
@@ -101,6 +105,12 @@ return static function (ContainerConfigurator $container): void {
         ->arg('$projectDir', param('kernel.project_dir'));
     $services->set(SdkCommand::class)
         ->arg('$projectDir', param('kernel.project_dir'));
+    $services->set(Client::class)
+        ->arg('$options', []);
+    $services->alias(ClientInterface::class, Client::class);
+    $services->set(Publisher::class);
+    $services->alias(PublisherInterface::class, Publisher::class);
+
     $services->set(PushCommand::class);
 
     $services->set(ExceptionResponseListener::class)
