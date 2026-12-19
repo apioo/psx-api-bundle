@@ -44,6 +44,15 @@ class IntegrationTest extends TestCase
         $this->assertJsonResponse(200, ['id' => 12, 'name' => 'foo'], $response);
     }
 
+    public function testDeclaredContentType(): void
+    {
+        $response = $this->send('GET', '/xml');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('application/xml', $response->headers->get('Content-Type'));
+        $this->assertSame('<a/>', $response->getContent());
+    }
+
     public function testInvalidPathArgument(): void
     {
         $this->assertSame(400, $this->send('GET', '/path/abc/foo')->getStatusCode());

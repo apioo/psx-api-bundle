@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PSX\ApiBundle\Tests\Integration\Controller;
 
 use PSX\Api\Attribute\Body;
+use PSX\Api\Attribute\Outgoing;
 use PSX\Api\Attribute\Query;
 use PSX\ApiBundle\Tests\Integration\Model\Post;
 use PSX\Data\Body\Json;
@@ -27,6 +28,13 @@ class InputController extends AbstractController
     public function listBody(#[Body] array $payload): Json
     {
         return Json::from(['count' => count($payload)]);
+    }
+
+    #[Route('/xml', methods: ['GET'])]
+    #[Outgoing(200, 'application/xml')]
+    public function xml(): string
+    {
+        return '<a/>';
     }
 
     #[Route('/map', methods: ['POST'])]
